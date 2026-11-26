@@ -1,0 +1,6 @@
+{
+  "name": "replay-theater",
+  "version": "0.1.0",
+  "description": "After a turn that edited files, a Replay button steps through every edit Claude made, one diff at a time, with autoplay.",
+  "types": "./types/index.d.ts"
+}

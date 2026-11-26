@@ -1,0 +1,6 @@
+{
+  "name": "terminal-browser",
+  "version": "0.1.0",
+  "description": "A real browser in a side pane: headless Chrome renders the page as terminal pixels, a sharp image (kitty/iTerm2/Ghostty) or readable text with clickable links. /browse <url>, and Claude can open pages it builds.",
+  "types": "./types/index.d.ts"
+}

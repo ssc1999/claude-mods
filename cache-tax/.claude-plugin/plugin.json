@@ -1,0 +1,6 @@
+{
+  "name": "cache-tax",
+  "version": "0.1.0",
+  "description": "Warns before a message that would re-read a cold prompt cache (with the token bill), shows cache time left in the status line, and /keepwarm pings the cache while you're away.",
+  "types": "./types/index.d.ts"
+}

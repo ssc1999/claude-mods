@@ -1,0 +1,5 @@
+{
+  "name": "blast-radius",
+  "version": "0.1.0",
+  "description": "Stops destructive shell commands (recursive rm, git reset --hard, git clean, force push...) and asks you first, listing exactly what would be lost."
+}

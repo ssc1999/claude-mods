@@ -1,0 +1,6 @@
+{
+  "name": "savvy-progress",
+  "version": "0.1.0",
+  "description": "A progress bar above the prompt from Claude's task list, and a live panel of every subagent (model, tokens, estimated cost) drawn as pixel crabs.",
+  "types": "./types/index.d.ts"
+}

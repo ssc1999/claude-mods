@@ -1,0 +1,6 @@
+{
+  "name": "file-tree",
+  "version": "0.1.0",
+  "description": "A side panel tree of the files Claude reads and edits: lit while Claude touches a file, amber once edited, green once committed.",
+  "types": "./types/index.d.ts"
+}
