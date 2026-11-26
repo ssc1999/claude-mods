@@ -1,14 +1,36 @@
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, PluginOptions, Register } from 'claude-code'
 
-import { BRIEF_SYSTEM, type Mode, languageOf, parseNarrate, parseVoices, pickVoice, speakable } from './speech'
+import {
+  BRIEF_SYSTEM,
+  type Mode,
+  audioFromSse,
+  languageOf,
+  openAiError,
+  parseNarrate,
+  parseVoices,
+  pickVoice,
+  speakable,
+  toneFor,
+} from './speech'
 
 /** Spoken as is when the plain text is this short; longer replies are retold. */
 const SHORT = 280
 const SAMPLE_ES = 'Hola, soy tu narrador. Cuando termine una respuesta te la contaré en voz alta, en corto. Si escribes, me callo.'
+const OPENAI_SPEECH = 'https://api.openai.com/v1/audio/speech'
+
+type Config = { key: string | undefined; voice: string; model: string }
 
 let voices: { name: string; locale: string }[] = []
+/** Whether `$.audio.play` has a player here: macOS (afplay) and Windows; a Linux terminal plays nothing. */
+let canPlay = false
 let current: AbortController | null = null
-let hasWarned = false
+const warned = new Set<string>()
+
+function warnOnce($: EngineInterface, key: string, text: string): void {
+  if (warned.has(key)) return
+  warned.add(key)
+  $.ui.toast(text)
+}
 
 async function settings($: EngineInterface): Promise<{ mode: Mode; voice: string | undefined }> {
   const mode = await $.store.get('mode')
@@ -16,6 +38,16 @@ async function settings($: EngineInterface): Promise<{ mode: Mode; voice: string
   return {
     mode: mode === 'full' || mode === 'off' ? mode : 'brief',
     voice: typeof voice === 'string' && voice !== '' ? voice : undefined,
+  }
+}
+
+async function config($: EngineInterface, options: PluginOptions): Promise<Config> {
+  const fromOptions = typeof options.openai_api_key === 'string' && options.openai_api_key.trim() !== '' ? options.openai_api_key.trim() : undefined
+  const fromEnv = (await $.env.get('OPENAI_API_KEY'))?.trim()
+  return {
+    key: fromOptions ?? (fromEnv !== undefined && fromEnv !== '' ? fromEnv : undefined),
+    voice: typeof options.voice === 'string' && options.voice !== '' ? options.voice : 'marin',
+    model: typeof options.tts_model === 'string' && options.tts_model !== '' ? options.tts_model : 'gpt-4o-mini-tts',
   }
 }
 
@@ -27,8 +59,38 @@ function opening(text: string, max = 320): string {
   return end > 80 ? cut.slice(0, end + 1) : `${cut}…`
 }
 
+/** Speaks with OpenAI's voice: true once played, false where it can't (then the system voice speaks). */
+async function speakOpenAi($: EngineInterface, text: string, cfg: Config, stop: AbortController): Promise<boolean> {
+  if (cfg.key === undefined || !canPlay) return false
+  const lang = languageOf(text)
+  const res = await $.http.fetch(OPENAI_SPEECH, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: cfg.model,
+      voice: cfg.voice,
+      input: text.slice(0, 4000),
+      instructions: toneFor(lang),
+      response_format: 'mp3',
+      stream_format: 'sse',
+    }),
+  })
+  if (!res.ok) {
+    warnOnce($, `http-${res.status}`, `Narrator: ${openAiError(res.status, res.text)}. Using the Mac voice instead.`)
+    return false
+  }
+  const audio = audioFromSse(res.text)
+  if (audio === '') {
+    warnOnce($, 'empty', 'Narrator: OpenAI sent no audio. Using the Mac voice instead.')
+    return false
+  }
+  if (stop.signal.aborted) return true
+  await $.audio.play({ base64: audio, mime: 'audio/mpeg' }, { signal: stop.signal })
+  return true
+}
+
 /** Says a reply out loud: retold in a few spoken sentences, or read whole in full mode. */
-async function narrate($: EngineInterface, answer: string, force?: Mode): Promise<void> {
+async function narrate($: EngineInterface, options: PluginOptions, answer: string, force?: Mode): Promise<void> {
   const { mode: stored, voice: chosen } = await settings($)
   const mode = force ?? stored
   if (mode === 'off' || answer.trim() === '') return
@@ -51,15 +113,21 @@ async function narrate($: EngineInterface, answer: string, force?: Mode): Promis
   }
   if (stop.signal.aborted || text === '') return
 
-  const voice = pickVoice(languageOf(text), voices, chosen)
   $.ui.status('🔊 speaking · type to interrupt')
   try {
-    await $.audio.speak(text.slice(0, 4000), { ...(voice === undefined ? {} : { voice }), signal: stop.signal })
-  } catch (err) {
-    if (!stop.signal.aborted && !hasWarned) {
-      hasWarned = true
-      $.ui.toast(`Narrator can't speak here: ${err instanceof Error ? err.message : String(err)}`)
+    let spoke = false
+    try {
+      spoke = await speakOpenAi($, text, await config($, options), stop)
+    } catch (err) {
+      if (stop.signal.aborted) return
+      warnOnce($, 'openai', `Narrator: OpenAI voice failed (${err instanceof Error ? err.message : String(err)}). Using the Mac voice instead.`)
     }
+    if (!spoke && !stop.signal.aborted) {
+      const voice = pickVoice(languageOf(text), voices, chosen)
+      await $.audio.speak(text.slice(0, 4000), { ...(voice === undefined ? {} : { voice }), signal: stop.signal })
+    }
+  } catch (err) {
+    if (!stop.signal.aborted) warnOnce($, 'speak', `Narrator can't speak here: ${err instanceof Error ? err.message : String(err)}`)
   } finally {
     if (current === stop) {
       current = null
@@ -68,7 +136,7 @@ async function narrate($: EngineInterface, answer: string, force?: Mode): Promis
   }
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'narrate',
@@ -76,6 +144,12 @@ export const register: Register = on => {
       argumentHint: '[on | full | off | stop | test | voice <name>]',
       immediate: true,
     })
+    try {
+      const { sysname } = await $.session.machine()
+      canPlay = sysname === 'Darwin' || sysname.startsWith('Windows')
+    } catch {
+      canPlay = false
+    }
     try {
       const r = await $.process.run(['say', '-v', '?'], { timeoutMs: 10_000 })
       if (r.exitCode === 0) voices = parseVoices(r.stdout)
@@ -93,7 +167,7 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     if (e.agentId === undefined && e.reason === 'answer') {
-      void narrate($, e.answer).catch(() => undefined)
+      void narrate($, options, e.answer).catch(() => undefined)
     }
     return next(e)
   })
@@ -110,26 +184,34 @@ export const register: Register = on => {
     }
     if (cmd.kind === 'voice') {
       await $.store.set('voice', cmd.voice === 'auto' ? '' : cmd.voice)
-      void narrate($, SAMPLE_ES, 'full').catch(() => undefined)
-      return { text: cmd.voice === 'auto' ? 'Narrator voice: automatic.' : `Narrator voice: ${cmd.voice}.`, isTextDisplayOnly: true }
+      void narrate($, options, SAMPLE_ES, 'full').catch(() => undefined)
+      return {
+        text: `Mac fallback voice: ${cmd.voice === 'auto' ? 'automatic' : cmd.voice}. (The OpenAI voice is the plugin option "voice".)`,
+        isTextDisplayOnly: true,
+      }
     }
     if (cmd.kind === 'stop') {
       current?.abort('stopped')
       return { text: 'Narration stopped.', isTextDisplayOnly: true }
     }
     if (cmd.kind === 'test') {
-      void narrate($, SAMPLE_ES, 'full').catch(() => undefined)
+      void narrate($, options, SAMPLE_ES, 'full').catch(() => undefined)
       return { text: 'Narrator test playing.', isTextDisplayOnly: true }
     }
-    const es = voices.filter(v => v.locale.startsWith('es')).map(v => v.name)
+
+    const cfg = await config($, options)
+    const engine =
+      cfg.key !== undefined && canPlay
+        ? `OpenAI ${cfg.model}, voice ${cfg.voice}`
+        : cfg.key === undefined
+          ? 'Mac voice (no OpenAI key: run `claude plugin configure narrator@claude-mods` or set OPENAI_API_KEY)'
+          : 'system voice (this machine has no audio player for the OpenAI voice)'
     return {
       text: [
         `Narrator: ${mode === 'off' ? 'off' : mode === 'full' ? 'on (full replies)' : 'on (short spoken version)'}.`,
-        `Voice: ${voice ?? `automatic (${pickVoice('es', voices) ?? 'system default'} for Spanish, ${pickVoice('en', voices) ?? 'system default'} for English)`}.`,
-        es.length > 0 ? `Spanish voices here: ${[...new Set(es)].join(', ')}.` : '',
-      ]
-        .filter(Boolean)
-        .join(' '),
+        `Voice: ${engine}.`,
+        `Fallback: ${voice ?? `${pickVoice('es', voices) ?? 'system default'} / ${pickVoice('en', voices) ?? 'system default'}`}.`,
+      ].join(' '),
       isTextDisplayOnly: true,
     }
   })

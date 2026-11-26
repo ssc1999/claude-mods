@@ -1,5 +1,27 @@
 {
   "name": "narrator",
-  "version": "0.1.0",
-  "description": "Narrates Claude's replies out loud like a conversation: a short spoken version of each answer (or the whole reply), in a Spanish or English voice; typing cuts it off. /narrate on|full|off|stop|test|voice <name>."
+  "version": "0.2.0",
+  "description": "Narrates Claude's replies out loud like a conversation: a short spoken version of each answer (or the whole reply) in OpenAI's natural voice, with the system voice as fallback; typing cuts it off. /narrate on|full|off|stop|test.",
+  "userConfig": {
+    "openai_api_key": {
+      "type": "string",
+      "title": "OpenAI API key",
+      "description": "For OpenAI's natural voice (gpt-4o-mini-tts). Left empty, the mod uses OPENAI_API_KEY from the environment, else the system voice.",
+      "sensitive": true,
+      "required": false
+    },
+    "voice": {
+      "type": "string",
+      "title": "OpenAI voice",
+      "description": "Which OpenAI voice speaks.",
+      "default": "marin",
+      "options": ["marin", "cedar", "coral", "sage", "ballad", "ash", "alloy", "echo", "fable", "nova", "onyx", "shimmer", "verse"]
+    },
+    "tts_model": {
+      "type": "string",
+      "title": "OpenAI speech model",
+      "description": "Change it when OpenAI retires gpt-4o-mini-tts.",
+      "default": "gpt-4o-mini-tts"
+    }
+  }
 }

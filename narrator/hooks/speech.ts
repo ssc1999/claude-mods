@@ -71,6 +71,85 @@ export function pickVoice(lang: 'es' | 'en', installed: { name: string; locale: 
   return names[0]
 }
 
+/** How the OpenAI voice should sound, in the reply's language. */
+export function toneFor(lang: 'es' | 'en'): string {
+  return lang === 'es'
+    ? 'Habla en español de España, con un tono cercano, cálido y conversacional, como un compañero que te cuenta en qué ha quedado el trabajo. Ritmo natural y relajado, sin sonar a locutor ni a anuncio.'
+    : 'Speak in a warm, relaxed, conversational tone, like a colleague telling you how the work went. Natural pace, never like an announcer or an ad.'
+}
+
+const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+
+export function toBase64(bytes: Uint8Array): string {
+  let out = ''
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i] as number
+    const b = bytes[i + 1]
+    const c = bytes[i + 2]
+    const n = (a << 16) | ((b ?? 0) << 8) | (c ?? 0)
+    out += ABC[(n >> 18) & 63]
+    out += ABC[(n >> 12) & 63]
+    out += b === undefined ? '=' : ABC[(n >> 6) & 63]
+    out += c === undefined ? '=' : ABC[n & 63]
+  }
+  return out
+}
+
+export function fromBase64(text: string): Uint8Array {
+  const clean = text.replace(/[^A-Za-z0-9+/]/g, '')
+  const out = new Uint8Array(Math.floor((clean.length * 3) / 4))
+  let o = 0
+  for (let i = 0; i < clean.length; i += 4) {
+    const n =
+      (ABC.indexOf(clean[i] as string) << 18) |
+      (ABC.indexOf(clean[i + 1] ?? 'A') << 12) |
+      ((i + 2 < clean.length ? ABC.indexOf(clean[i + 2] as string) : 0) << 6) |
+      (i + 3 < clean.length ? ABC.indexOf(clean[i + 3] as string) : 0)
+    if (o < out.length) out[o++] = (n >> 16) & 255
+    if (o < out.length && i + 2 < clean.length) out[o++] = (n >> 8) & 255
+    if (o < out.length && i + 3 < clean.length) out[o++] = n & 255
+  }
+  return out.subarray(0, o)
+}
+
+/**
+ * The audio of an OpenAI `/audio/speech` reply with `stream_format: "sse"`:
+ * every event's base64 `audio` chunk, decoded and joined, as one base64 string.
+ * Chunks are decoded one by one, since each is padded on its own.
+ */
+export function audioFromSse(body: string): string {
+  const parts: Uint8Array[] = []
+  for (const line of body.split('\n')) {
+    const data = line.startsWith('data:') ? line.slice(5).trim() : ''
+    if (data === '' || data === '[DONE]') continue
+    try {
+      const event = JSON.parse(data) as { type?: string; audio?: unknown }
+      if (typeof event.audio === 'string' && event.audio !== '' && (event.type ?? '').endsWith('delta')) parts.push(fromBase64(event.audio))
+    } catch {
+      // not JSON: skip
+    }
+  }
+  const total = parts.reduce((n, p) => n + p.length, 0)
+  const joined = new Uint8Array(total)
+  let at = 0
+  for (const p of parts) {
+    joined.set(p, at)
+    at += p.length
+  }
+  return toBase64(joined)
+}
+
+/** The message of an OpenAI error body, else the status. */
+export function openAiError(status: number, body: string): string {
+  try {
+    const message = (JSON.parse(body) as { error?: { message?: string } }).error?.message
+    if (typeof message === 'string' && message !== '') return `OpenAI ${status}: ${message}`
+  } catch {
+    // not JSON
+  }
+  return `OpenAI ${status}`
+}
+
 export type NarrateCommand =
   | { kind: 'mode'; mode: Mode }
   | { kind: 'voice'; voice: string }
