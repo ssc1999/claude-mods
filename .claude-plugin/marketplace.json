@@ -1,5 +1,5 @@
 {
-  "name": "local-mods",
+  "name": "claude-mods",
   "owner": { "name": "ssc1999" },
   "plugins": [
     { "name": "blast-radius", "source": "./blast-radius", "description": "Asks before destructive shell commands, listing what would be lost." },

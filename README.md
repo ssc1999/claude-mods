@@ -35,6 +35,15 @@ for m in blast-radius reflect cache-tax ink-skin savvy-progress file-tree replay
 
 In the desktop app, where `/plugin` does not run: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `ssc1999/claude-mods`, then **Add plugin**.
 
+On a machine where you edit the mods, add your clone as the marketplace instead, so edits apply without a push (a marketplace name has one source per machine, so use one or the other):
+
+```bash
+claude plugin marketplace add /path/to/claude-mods
+claude plugin install blast-radius@claude-mods
+```
+
+To update a GitHub install after new commits: `claude plugin marketplace update claude-mods`, then start a new session.
+
 ## Requirements and limits
 
 - Claude Code with function-hook mods (2.1.287 or newer).
