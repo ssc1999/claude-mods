@@ -47,5 +47,5 @@ To update a GitHub install after new commits: `claude plugin marketplace update 
 ## Requirements and limits
 
 - Claude Code with function-hook mods (2.1.287 or newer).
-- `terminal-browser` needs a Chrome-based browser (Chrome, Chromium, Edge, Brave). Its **Pixels** view uses macOS `sips`; elsewhere it falls back to the image and text views.
+- `terminal-browser` needs a Chrome-based browser (Chrome, Chromium, Edge, Brave). Its **Pixels** view converts the screenshot with `sips` (macOS), `ffmpeg` or ImageMagick; without any of them it keeps the image and text views.
 - Each mod has tests: `claude plugin test <mod>`.

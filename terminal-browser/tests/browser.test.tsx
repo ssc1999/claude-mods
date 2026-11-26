@@ -71,6 +71,7 @@ test('/browse renders a page as pixels in a terminal and as text on desktop', as
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('clock.now', () => ({ value: 1 }))
   on('session.cwd', () => ({ value: '/repo' }))
+  on('env.get', () => ({ value: undefined }))
   on('fs.exists', () => ({ value: true }))
   on('fs.read', (_, e) => ({ value: { base64: String((e as { path: string }).path).endsWith('.bmp') ? toBase64(bmp()) : 'iVBORw0KGgo=' } }) as never)
   on('process.run', (_, e) => {

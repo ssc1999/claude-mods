@@ -31,9 +31,41 @@ let workDir: string | null = null
 
 async function scratch($: EngineInterface): Promise<string> {
   if (workDir !== null && (await $.fs.exists(workDir))) return workDir
-  const r = await $.process.run(['mktemp', '-d', '-t', 'terminal-browser'])
+  // A template both BSD (macOS) and GNU (Linux) mktemp take.
+  const tmp = ((await $.env.get('TMPDIR')) ?? '/tmp').replace(/\/+$/, '')
+  const r = await $.process.run(['mktemp', '-d', `${tmp}/terminal-browser.XXXXXX`])
+  if (r.exitCode !== 0) throw new Error(`mktemp failed: ${r.stderr.trim()}`)
   workDir = r.stdout.trim()
   return workDir
+}
+
+/** Runs a command; false where it is missing or fails. */
+async function tryRun($: EngineInterface, argv: string[]): Promise<boolean> {
+  try {
+    return (await $.process.run(argv, { timeoutMs: 30_000 })).exitCode === 0
+  } catch {
+    return false
+  }
+}
+
+/** The screenshot as a 24-bit BMP `width` pixels wide: sips (macOS), else ffmpeg, else ImageMagick. */
+async function toBmp($: EngineInterface, png: string, bmp: string, width: number): Promise<boolean> {
+  return (
+    (await tryRun($, ['sips', '-s', 'format', 'bmp', '--resampleWidth', String(width), png, '--out', bmp])) ||
+    (await tryRun($, ['ffmpeg', '-y', '-loglevel', 'error', '-i', png, '-vf', `scale=${width}:-2`, '-pix_fmt', 'bgr24', bmp])) ||
+    (await tryRun($, ['magick', png, '-resize', `${width}x`, `BMP3:${bmp}`])) ||
+    (await tryRun($, ['convert', png, '-resize', `${width}x`, `BMP3:${bmp}`]))
+  )
+}
+
+/** A smaller PNG for the Image view, the same tools in turn; false keeps the full screenshot. */
+async function toSmallPng($: EngineInterface, png: string, out: string): Promise<boolean> {
+  return (
+    (await tryRun($, ['sips', '--resampleWidth', '900', png, '--out', out])) ||
+    (await tryRun($, ['ffmpeg', '-y', '-loglevel', 'error', '-i', png, '-vf', 'scale=900:-2', out])) ||
+    (await tryRun($, ['magick', png, '-resize', '900x', out])) ||
+    (await tryRun($, ['convert', png, '-resize', '900x', out]))
+  )
 }
 
 async function chrome($: EngineInterface): Promise<string | null> {
@@ -81,14 +113,17 @@ async function load($: EngineInterface, input: string, remember = true): Promise
         next = { input: typed, url: target.url, title, markdown, at }
 
         if (shot.exitCode === 0 && (await $.fs.exists(`${dir}/shot.png`))) {
-          await $.process.run(['sips', '-s', 'format', 'bmp', '--resampleWidth', String(width), `${dir}/shot.png`, '--out', `${dir}/shot.bmp`])
-          await $.process.run(['sips', '--resampleWidth', '900', `${dir}/shot.png`, '--out', `${dir}/small.png`])
-          try {
-            next.raster = toCells(parseBmp(fromBase64(await readBase64($, `${dir}/shot.bmp`))))
-          } catch (err) {
-            next.note = `No pixels: ${String(err)}`
+          if (await toBmp($, `${dir}/shot.png`, `${dir}/shot.bmp`, width)) {
+            try {
+              next.raster = toCells(parseBmp(fromBase64(await readBase64($, `${dir}/shot.bmp`))))
+            } catch (err) {
+              next.note = `No pixels: ${String(err)}`
+            }
+          } else {
+            next.note = 'No pixels: install ffmpeg or ImageMagick (macOS has sips built in). Image and Text still work.'
           }
-          next.png = { base64: await readBase64($, `${dir}/small.png`), aspect: WINDOW.height / WINDOW.width }
+          const small = (await toSmallPng($, `${dir}/shot.png`, `${dir}/small.png`)) ? `${dir}/small.png` : `${dir}/shot.png`
+          next.png = { base64: await readBase64($, small), aspect: WINDOW.height / WINDOW.width }
         } else {
           next.note = 'The browser made no screenshot: text only.'
         }
