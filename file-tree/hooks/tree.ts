@@ -1,13 +1,42 @@
-// Pure: the touched files as indented tree rows, folders first, lone chains
-// of folders joined ("src/app/api/").
+// Pure: which files Claude touched, grouped the way a source-control list
+// groups them (editing now, changed, committed, read), newest first.
 
 import type { FileMark } from '../types'
 
-export type Row = { depth: number; name: string; isDir: boolean; mark?: FileMark }
+export type Status = 'editing' | 'changed' | 'committed' | 'read'
 
-type Node = { dirs: Map<string, Node>; files: Map<string, FileMark> }
+export type Section = { status: Status; title: string; marks: FileMark[] }
 
-const node = (): Node => ({ dirs: new Map(), files: new Map() })
+const TITLES: Record<Status, string> = {
+  editing: 'Editing',
+  changed: 'Changes',
+  committed: 'Committed',
+  read: 'Read',
+}
+
+const ORDER: Status[] = ['editing', 'changed', 'committed', 'read']
+
+export function statusOf(m: FileMark): Status {
+  if (m.isActive) return 'editing'
+  if (m.isCommitted) return 'committed'
+  if (m.isEdited) return 'changed'
+  return 'read'
+}
+
+/** Non-empty sections in list order, each newest first. */
+export function sections(marks: FileMark[]): Section[] {
+  return ORDER.map(status => ({
+    status,
+    title: TITLES[status],
+    marks: marks.filter(m => statusOf(m) === status).sort((a, b) => b.lastAt - a.lastAt),
+  })).filter(s => s.marks.length > 0)
+}
+
+/** What a glance shows: what is being edited, then changes, then the rest, newest first. */
+export function glance(marks: FileMark[], max: number): { shown: FileMark[]; more: number } {
+  const ordered = sections(marks).flatMap(s => s.marks)
+  return { shown: ordered.slice(0, max), more: Math.max(0, ordered.length - max) }
+}
 
 /** The path as shown: relative to the project root, else with ~ for home. */
 export function shown(path: string, root: string, home: string): string {
@@ -16,44 +45,10 @@ export function shown(path: string, root: string, home: string): string {
   return path
 }
 
-export function rows(marks: FileMark[], root: string, home: string): Row[] {
-  const top = node()
-  for (const mark of marks) {
-    const parts = shown(mark.path, root, home).split('/').filter(p => p !== '')
-    const file = parts.pop()
-    if (file === undefined) continue
-    let at = top
-    for (const dir of parts) {
-      let child = at.dirs.get(dir)
-      if (child === undefined) {
-        child = node()
-        at.dirs.set(dir, child)
-      }
-      at = child
-    }
-    at.files.set(file, mark)
-  }
-
-  const out: Row[] = []
-  const walk = (at: Node, depth: number) => {
-    for (const [name, child] of [...at.dirs].sort(([a], [b]) => a.localeCompare(b))) {
-      let label = `${name}/`
-      let inner = child
-      // Join a folder that holds only one folder and no files.
-      while (inner.files.size === 0 && inner.dirs.size === 1) {
-        const [[only, next]] = [...inner.dirs] as [[string, Node]]
-        label += `${only}/`
-        inner = next
-      }
-      out.push({ depth, name: label, isDir: true })
-      walk(inner, depth + 1)
-    }
-    for (const [name, mark] of [...at.files].sort(([a], [b]) => a.localeCompare(b))) {
-      out.push({ depth, name, isDir: false, mark })
-    }
-  }
-  walk(top, 0)
-  return out
+/** A file's name and its folder, for a two-weight row. */
+export function splitPath(rel: string): { name: string; folder: string } {
+  const at = rel.lastIndexOf('/')
+  return at < 0 ? { name: rel, folder: '' } : { name: rel.slice(at + 1), folder: rel.slice(0, at) }
 }
 
 /** The file a tool call touches, and whether it writes it. */
@@ -67,3 +62,9 @@ export function touched(tool: string, input: Record<string, unknown>): { path: s
 
 /** `git commit`, allowing `-C dir` / `-c k=v` before the subcommand. */
 export const isCommit = (command: string): boolean => /\bgit(?:\s+-[Cc]\s+\S+)*\s+commit\b/.test(command)
+
+export function counts(marks: FileMark[]): Record<Status, number> {
+  const c: Record<Status, number> = { editing: 0, changed: 0, committed: 0, read: 0 }
+  for (const m of marks) c[statusOf(m)]++
+  return c
+}

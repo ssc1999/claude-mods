@@ -9,7 +9,7 @@ Eight mods for Claude Code (function-hook plugins), inspired by the "9 Claude Mo
 | `cache-tax` | Status line with the prompt cache's time left; asks before a message that would re-read a cold cache (with the token count); `/keepwarm [hours\|off\|status]` pings the cache while you're away. |
 | `ink-skin` | A warm-paper / night theme for the desktop and mobile apps (terminals draw no themes). |
 | `savvy-progress` | A progress bar above the prompt from Claude's task list, and `/agents-panel`: every subagent as a pixel crab with its model, tokens, time and estimated cost. Edit `hooks/mascots.ts` to restyle the crabs. |
-| `file-tree` | `/filetree`: a side panel tree of the files Claude reads (·), is touching (◆), edited (●) and committed (✓). |
+| `file-tree` | A floating widget (drag it to any corner) of the files Claude is editing, changed, committed and read, newest first; expand it for a grouped list with Clear and Close. Opens on the first edit, or `/filetree` (`/filetree full` for the side panel). |
 | `replay-theater` | After a turn that edited files, **▶ Replay** steps through every edit as a diff, with autoplay. Also `/replay`. |
 | `terminal-browser` | `/browse <url \| localhost:3000 \| ./page.html \| pr 12>`: headless Chrome renders the page in a side pane as terminal pixels, a sharp image (kitty, Ghostty, iTerm2) or a reader view with clickable links. In a terminal, Claude can open pages it builds for you. |
 

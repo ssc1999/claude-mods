@@ -1,6 +1,6 @@
 {
   "name": "file-tree",
-  "version": "0.1.0",
-  "description": "A side panel tree of the files Claude reads and edits: lit while Claude touches a file, amber once edited, green once committed.",
+  "version": "0.2.0",
+  "description": "A floating widget of the files Claude reads and edits (editing, changed, committed, read), expandable to a grouped list with Clear and Close.",
   "types": "./types/index.d.ts"
 }

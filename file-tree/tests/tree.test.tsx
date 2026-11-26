@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { FileMark } from '../types'
-import { isCommit, rows, shown, touched } from '../hooks/tree'
+import { glance, isCommit, sections, shown, splitPath, touched } from '../hooks/tree'
 
 const m = (path: string, extra: Partial<FileMark> = {}): FileMark => ({
   path,
@@ -13,22 +13,31 @@ const m = (path: string, extra: Partial<FileMark> = {}): FileMark => ({
   ...extra,
 })
 
-test('paths show relative to the project, else with ~', async () => {
+test('paths show relative to the project, else with ~, split into name and folder', async () => {
   expect(shown('/repo/src/a.ts', '/repo', '/home/me')).toBe('src/a.ts')
   expect(shown('/home/me/notes.md', '/repo', '/home/me')).toBe('~/notes.md')
   expect(shown('/etc/hosts', '/repo', '/home/me')).toBe('/etc/hosts')
+  expect(splitPath('web/src/app/page.tsx')).toEqual({ name: 'page.tsx', folder: 'web/src/app' })
+  expect(splitPath('README.md')).toEqual({ name: 'README.md', folder: '' })
 })
 
-test('the tree puts folders first and joins lone folder chains', async () => {
-  const out = rows([m('/repo/web/src/app/page.tsx'), m('/repo/web/src/lib/utils.ts'), m('/repo/README.md')], '/repo', '/home/me')
-  expect(out.map(r => `${'  '.repeat(r.depth)}${r.name}`)).toEqual([
-    'web/src/',
-    '  app/',
-    '    page.tsx',
-    '  lib/',
-    '    utils.ts',
-    'README.md',
+test('files group as editing, changes, committed, read, newest first', async () => {
+  const list = [
+    m('/r/a.ts', { lastAt: 1 }),
+    m('/r/b.ts', { isEdited: true, lastAt: 2 }),
+    m('/r/c.ts', { isEdited: true, lastAt: 5 }),
+    m('/r/d.ts', { isEdited: true, isCommitted: true, lastAt: 3 }),
+    m('/r/e.ts', { isActive: true, lastAt: 4 }),
+  ]
+  expect(sections(list).map(s => [s.title, s.marks.map(x => x.path)])).toEqual([
+    ['Editing', ['/r/e.ts']],
+    ['Changes', ['/r/c.ts', '/r/b.ts']],
+    ['Committed', ['/r/d.ts']],
+    ['Read', ['/r/a.ts']],
   ])
+  const g = glance(list, 3)
+  expect(g.shown.map(x => x.path)).toEqual(['/r/e.ts', '/r/c.ts', '/r/b.ts'])
+  expect(g.more).toBe(2)
 })
 
 test('which tools touch which file', async () => {
@@ -48,7 +57,8 @@ const PANE = {
   props: { title: 'Files', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} },
 } as const
 
-test('a read and an edit show in the pane, on terminal and desktop', async ($, on) => {
+test('an edit opens the widget; widget glances, the panel lists by section', async ($, on) => {
+  const opened: unknown[] = []
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
     return <Text>engine</Text>
@@ -56,16 +66,27 @@ test('a read and an edit show in the pane, on terminal and desktop', async ($, o
   on('clock.now', () => ({ value: 1 }))
   on('session.root', () => ({ value: '/repo' }))
   on('env.get', () => ({ value: '/home/me' }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.open', (_, e) => {
+    opened.push(e)
+    return { value: { isPlaced: true } }
+  })
   on('tool.call', () => ({ result: {}, text: 'ok' }) as never)
 
   await $.tool.call({ tool: 'Read', file_path: '/repo/src/a.ts' })
-  await $.tool.call({ tool: 'Edit', file_path: '/repo/src/b.ts', old_string: 'x', new_string: 'y' })
+  await $.tool.call({ tool: 'Edit', file_path: '/repo/src/lib/b.ts', old_string: 'x', new_string: 'y' })
+  expect(JSON.stringify(opened)).toContain('"placement":"widget"')
+
+  const widget = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, placement: 'widget', anchoredEdges: ['top', 'right'] } } as never)
+  expect((await widget.find({ type: 'Text', text: /changed/ }))?.text).toBe('1 changed · 1 read')
+  expect((await widget.find({ type: 'Text', text: /^b\.ts$/ }))?.text).toBe('b.ts')
+  expect(await widget.find({ type: 'Button', key: 'close' } as never)).toBeUndefined()
+  await widget.unmount()
 
   for (const surface of ['terminal', 'desktop'] as const) {
-    const ui = await $.ui.mount({ ...PANE, surface } as never)
-    expect((await ui.find({ type: 'Text', text: /1 read/ }))?.text).toContain('1 edited')
-    expect((await ui.find({ type: 'Text', text: /b\.ts/ }))?.text).toContain('●')
-    await ui.unmount()
+    const panel = await $.ui.mount({ ...PANE, surface } as never)
+    expect((await panel.find({ type: 'Text', text: /^CHANGES/ }))?.text).toBe('CHANGES 1')
+    expect((await panel.find({ type: 'Text', text: /^src\/lib$/ }))?.text).toBe('src/lib')
+    expect(await panel.find({ type: 'Button', key: 'close' } as never)).toBeDefined()
+    await panel.unmount()
   }
 })
