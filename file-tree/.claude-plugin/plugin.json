@@ -1,6 +1,6 @@
 {
   "name": "file-tree",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A floating widget of the files Claude reads and edits (editing, changed, committed, read), expandable to a grouped list with Clear and Close.",
   "types": "./types/index.d.ts"
 }

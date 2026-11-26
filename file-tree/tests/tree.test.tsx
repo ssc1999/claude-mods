@@ -74,7 +74,9 @@ test('an edit opens the widget; widget glances, the panel lists by section', asy
 
   await $.tool.call({ tool: 'Read', file_path: '/repo/src/a.ts' })
   await $.tool.call({ tool: 'Edit', file_path: '/repo/src/lib/b.ts', old_string: 'x', new_string: 'y' })
-  expect(JSON.stringify(opened)).toContain('"placement":"widget"')
+  // One open, as a widget where this build passes `placement` on (older builds drop it).
+  expect(opened.length).toBe(1)
+  expect(['widget', undefined]).toContain((opened[0] as { placement?: string }).placement)
 
   const widget = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, placement: 'widget', anchoredEdges: ['top', 'right'] } } as never)
   expect((await widget.find({ type: 'Text', text: /changed/ }))?.text).toBe('1 changed · 1 read')
