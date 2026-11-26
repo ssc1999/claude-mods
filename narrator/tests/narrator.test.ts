@@ -101,8 +101,11 @@ const SSE = 'data: {"type":"speech.audio.delta","audio":"SUQz"}\n\ndata: {"type"
 function macEngine(on: Parameters<TestBody>[1], calls: { fetch: string[]; played: string[]; spoken: string[] }, fetchOk = true) {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('command.register', () => ({ value: { command: 'narrate' } }) as never)
-  on('session.machine', () => ({ value: { sysname: 'Darwin', release: '25', machine: 'arm64', packageManagers: [], runtimes: [] } }) as never)
-  on('process.run', () => ({ value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  // No session.machine stand-in: older builds have no such event, so the mod's
+  // `uname -s` fallback answers, which works on every build.
+  on('process.run', (_, e) => ({
+    value: { exitCode: 0, stdout: (e as { argv: string[] }).argv[0] === 'uname' ? 'Darwin\n' : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+  }))
   on('store.get', () => ({ value: undefined }))
   on('env.get', () => ({ value: undefined }))
   on('turn.complete', (_, e) => ({ text: e.answer }))

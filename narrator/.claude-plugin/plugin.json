@@ -1,6 +1,6 @@
 {
   "name": "narrator",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Narrates Claude's replies out loud like a conversation: a short spoken version of each answer (or the whole reply) in OpenAI's natural voice, with the system voice as fallback; typing cuts it off. /narrate on|full|off|stop|test.",
   "userConfig": {
     "openai_api_key": {

@@ -51,6 +51,22 @@ async function config($: EngineInterface, options: PluginOptions): Promise<Confi
   }
 }
 
+/** The OS name (`Darwin`, `Linux`, `Windows_NT`): `$.session.machine()`, which older builds lack, else `uname -s`. */
+async function platform($: EngineInterface): Promise<string> {
+  try {
+    return (await $.session.machine()).sysname
+  } catch {
+    // older build: no session.machine
+  }
+  try {
+    const r = await $.process.run(['uname', '-s'], { timeoutMs: 5_000 })
+    if (r.exitCode === 0) return r.stdout.trim()
+  } catch {
+    // no uname (Windows)
+  }
+  return 'unknown'
+}
+
 /** The first sentences of a text, up to about `max` characters. */
 function opening(text: string, max = 320): string {
   if (text.length <= max) return text
@@ -144,12 +160,8 @@ export const register: Register = (on, options) => {
       argumentHint: '[on | full | off | stop | test | voice <name>]',
       immediate: true,
     })
-    try {
-      const { sysname } = await $.session.machine()
-      canPlay = sysname === 'Darwin' || sysname.startsWith('Windows')
-    } catch {
-      canPlay = false
-    }
+    const sysname = await platform($)
+    canPlay = sysname === 'Darwin' || sysname.startsWith('Windows')
     try {
       const r = await $.process.run(['say', '-v', '?'], { timeoutMs: 10_000 })
       if (r.exitCode === 0) voices = parseVoices(r.stdout)
