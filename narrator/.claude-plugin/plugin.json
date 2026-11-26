@@ -1,0 +1,5 @@
+{
+  "name": "narrator",
+  "version": "0.1.0",
+  "description": "Narrates Claude's replies out loud like a conversation: a short spoken version of each answer (or the whole reply), in a Spanish or English voice; typing cuts it off. /narrate on|full|off|stop|test|voice <name>."
+}

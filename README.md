@@ -1,6 +1,6 @@
 # claude-mods
 
-Eight mods for Claude Code (function-hook plugins), inspired by the "9 Claude Mods" walkthrough. The ninth, *You Should Know*, ships with Claude Code: turn it on with `claude plugin enable cc-plugin-you-should-know@builtin`.
+Nine mods for Claude Code (function-hook plugins), eight of them inspired by the "9 Claude Mods" walkthrough. The video's ninth, *You Should Know*, ships with Claude Code: turn it on with `claude plugin enable cc-plugin-you-should-know@builtin`.
 
 | Mod | What it does |
 | --- | --- |
@@ -12,6 +12,7 @@ Eight mods for Claude Code (function-hook plugins), inspired by the "9 Claude Mo
 | `file-tree` | A floating widget (drag it to any corner) of the files Claude is editing, changed, committed and read, newest first; expand it for a grouped list with Clear and Close. Opens on the first edit, or `/filetree` (`/filetree full` for the side panel). |
 | `replay-theater` | After a turn that edited files, **▶ Replay** steps through every edit as a diff, with autoplay. Also `/replay`. |
 | `terminal-browser` | `/browse <url \| localhost:3000 \| ./page.html \| pr 12>`: headless Chrome renders the page in a side pane as terminal pixels, a sharp image (kitty, Ghostty, iTerm2) or a reader view with clickable links. In a terminal, Claude can open pages it builds for you. |
+| `narrator` | Reads Claude's replies out loud like a conversation: a short spoken retelling of each answer (or the whole reply with `/narrate full`), in the best installed Spanish or English voice; typing a new prompt cuts it off. `/narrate on \| full \| off \| stop \| test \| voice <name>`. Uses the system synthesizer (`say` on macOS); the retelling is one small-model call per long reply. |
 
 ## Install
 
@@ -27,10 +28,10 @@ From a shell:
 claude plugin install blast-radius --marketplace ssc1999/claude-mods
 ```
 
-All eight at once from a shell:
+All of them at once from a shell:
 
 ```bash
-for m in blast-radius reflect cache-tax ink-skin savvy-progress file-tree replay-theater terminal-browser; do claude plugin install $m --marketplace ssc1999/claude-mods; done
+for m in blast-radius reflect cache-tax ink-skin savvy-progress file-tree replay-theater terminal-browser narrator; do claude plugin install $m --marketplace ssc1999/claude-mods; done
 ```
 
 In the desktop app, where `/plugin` does not run: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `ssc1999/claude-mods`, then **Add plugin**.

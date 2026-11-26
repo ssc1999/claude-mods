@@ -7,8 +7,9 @@
     { "name": "cache-tax", "source": "./cache-tax", "description": "Cold-cache warning, cache status line and /keepwarm." },
     { "name": "ink-skin", "source": "./ink-skin", "description": "Denzify Ink look for the desktop app." },
     { "name": "savvy-progress", "source": "./savvy-progress", "description": "Task-list progress bar and a live subagent panel of pixel crabs." },
-    { "name": "file-tree", "source": "./file-tree", "description": "Side panel tree of the files Claude reads, edits and commits." },
+    { "name": "file-tree", "source": "./file-tree", "description": "Floating widget of the files Claude reads, edits and commits." },
     { "name": "replay-theater", "source": "./replay-theater", "description": "Replay the last turn's file edits one diff at a time." },
-    { "name": "terminal-browser", "source": "./terminal-browser", "description": "A headless-Chrome browser in a side pane: terminal pixels, sharp image or reader text." }
+    { "name": "terminal-browser", "source": "./terminal-browser", "description": "A headless-Chrome browser in a side pane: terminal pixels, sharp image or reader text." },
+    { "name": "narrator", "source": "./narrator", "description": "Narrates replies out loud like a conversation, in a Spanish or English voice." }
   ]
 }
