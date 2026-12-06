@@ -7,7 +7,7 @@ Nine mods for Claude Code (function-hook plugins), eight of them inspired by the
 | `blast-radius` | Stops destructive shell commands (`rm -r`, `git reset --hard`, `git clean -f`, force push, `git branch -D`, `git stash clear`...) and asks first, listing exactly which files, changes or commits would be lost. |
 | `reflect` | When you correct Claude ("no, ...", "I wish...", "from now on...", also in Spanish), a band above the prompt offers to save the correction as a lasting rule in memory or CLAUDE.md. |
 | `cache-tax` | Status line with the prompt cache's time left; asks before a message that would re-read a cold cache (with the token count); `/keepwarm [hours\|off\|status]` pings the cache while you're away. |
-| `ink-skin` | A warm-paper / night theme for the desktop and mobile apps (terminals draw no themes). |
+| `ink-skin` | Grafito: a cool graphite / light-gray theme with a sky-blue accent for the desktop and mobile apps (terminals draw no themes). |
 | `savvy-progress` | A progress bar above the prompt from Claude's task list, and `/agents-panel`: every subagent as a pixel crab with its model, tokens, time and estimated cost. Edit `hooks/mascots.ts` to restyle the crabs. |
 | `file-tree` | A floating widget (drag it to any corner) of the files Claude is editing, changed, committed and read, newest first; expand it for a grouped list with Clear and Close. Opens on the first edit, or `/filetree` (`/filetree full` for the side panel). |
 | `replay-theater` | After a turn that edited files, **▶ Replay** steps through every edit as a diff, with autoplay. Also `/replay`. |
