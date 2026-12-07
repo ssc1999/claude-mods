@@ -1,0 +1,6 @@
+{
+  "name": "blueprint",
+  "version": "0.1.0",
+  "description": "Checked, interactive HTML diagrams of code and plans (architecture, workflow, sequence, dataflow, lifecycle, ERD, tree, class, timeline, waterfall) as an MCP server plus a short skill. Fork of Archify 3.3.5 with code cited by symbol, automatic layout retries, screenshots, multi-language diagnosis and drift checks.",
+  "license": "Apache-2.0"
+}
